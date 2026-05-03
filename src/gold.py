@@ -2,17 +2,13 @@
 Gold layer — silver -> two mart tables.
 
 delay_aggregates
-    Average (and p95) ArrDelay grouped by airport, carrier, hour, season,
+    Average and p95 ArrDelay grouped by airport, carrier, hour, season,
     day_of_week, and route.  Intended for dashboards / reporting.
 
 ml_features
     Row-level feature table ready for ML ingestion.
     Categorical columns are kept as strings; encoding happens in ml.py.
 
-Both tables are written with mode="overwrite" — gold is always fully
-recomputed from silver.  If you want incremental gold, replaceWhere on
-year/month partitions is the right approach, but full overwrite keeps the
-logic simple and deterministic for a lab.
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """
-Delta Lake housekeeping: compaction, z-order, vacuum, time travel,
+Delta Lake stuff: compaction, z-order, vacuum, time travel,
 schema evolution, and explain() pushdown demo.
 """
 
@@ -56,8 +56,7 @@ def vacuum(path: str,
 def read_version(path: str, version: int) -> pl.DataFrame:
     """Read a historical Delta table version."""
     logger.info(f"Time travel | reading version={version} of {path}")
-    dt = DeltaTable(path, version=version)
-    df = pl.from_arrow(dt.to_pyarrow())
+    df = pl.read_delta(path, version=version)
     logger.info(f"Time travel | rows={len(df):,} at version {version}")
     return df
 
@@ -102,7 +101,7 @@ def explain_pushdowns(silver_path: str) -> None:
     """Print the Polars optimised query plan for a representative silver query."""
     q = (
         pl.scan_delta(silver_path)
-        .filter(pl.col("year") == 2023)
+        .filter(pl.col("year") == 2024)
         .filter(pl.col("IATA_Code_Operating_Airline") == "AA")
         .select(["FlightDate", "Origin", "Dest", "IATA_Code_Operating_Airline", "ArrDelay", "hour", "season", "route"])
         .group_by(["Origin", "IATA_Code_Operating_Airline"])

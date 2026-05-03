@@ -1,7 +1,3 @@
-"""
-Central configuration.  All paths and constants drawn from env vars so the
-same code works locally (data/ under project root) and inside Docker.
-"""
 from pathlib import Path
 import os
 
@@ -13,8 +9,9 @@ SILVER_PATH      = str(BASE_DIR / "silver" / "flights")
 GOLD_AGG_PATH    = str(BASE_DIR / "gold"   / "delay_aggregates")
 GOLD_FEAT_PATH   = str(BASE_DIR / "gold"   / "ml_features")
 
-MLFLOW_URI        = os.environ.get("MLFLOW_TRACKING_URI", "file:///app/mlflow_store/mlruns")
-MLFLOW_EXPERIMENT = "flight-delay-prediction"
+MLFLOW_URI           = os.environ.get("MLFLOW_TRACKING_URI", "sqlite:////app/mlflow_store/mlflow.db")
+MLFLOW_ARTIFACT_ROOT = os.environ.get("MLFLOW_ARTIFACT_ROOT", "/app/mlflow_store/artifacts")
+MLFLOW_EXPERIMENT    = "flight-delay-prediction"
 
 DELAY_THRESHOLD_MIN    = 15    # is_delayed = ArrDelay > 15 min
 RANDOM_SEED            = 42
@@ -38,8 +35,8 @@ SILVER_KEEP_COLS = [
 
 FEATURE_COLS = [
     "IATA_Code_Operating_Airline", "Origin", "Dest",
-    "hour", "day_of_week_num", "month",
-    "season", "route",
+    "hour", "day_of_week_num",
+    "route",
     "Distance", "CRSElapsedTime",
 ]
 TARGET_REG = "ArrDelay"

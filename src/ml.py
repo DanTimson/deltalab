@@ -53,7 +53,7 @@ def _load_features(gold_feat_path: str) -> tuple[pl.DataFrame, int]:
     return df, delta_version
 
 
-_CAT_COLS = ["IATA_Code_Operating_Airline", "Origin", "Dest", "season", "route"]
+_CAT_COLS = ["IATA_Code_Operating_Airline", "Origin", "Dest", "route"]
 _NUM_COLS = [c for c in config.FEATURE_COLS if c not in _CAT_COLS]
 
 
@@ -157,12 +157,14 @@ def train_classification(
             max_iter=300,
             learning_rate=0.05,
             max_depth=6,
+            class_weight="balanced",
             random_state=config.RANDOM_SEED,
         ),
         "RandomForest_clf": RandomForestClassifier(
             n_estimators=200,
             max_depth=10,
             n_jobs=-1,
+            class_weight="balanced",
             random_state=config.RANDOM_SEED,
         ),
     }
@@ -190,7 +192,7 @@ def train_classification(
                 "delay_threshold": config.DELAY_THRESHOLD_MIN,
                 **{k: v for k, v in model.get_params().items()
                    if k in ("max_iter", "n_estimators", "learning_rate",
-                            "max_depth")},
+                            "max_depth", "class_weight")},
             })
             mlflow.log_metrics({"accuracy": acc, "f1": f1, "roc_auc": auc})
             mlflow.sklearn.log_model(model, artifact_path="model")
@@ -201,6 +203,13 @@ def train_classification(
 
 def run_ml(gold_feat_path: str) -> None:
     mlflow.set_tracking_uri(config.MLFLOW_URI)
+
+    client = mlflow.MlflowClient()
+    if client.get_experiment_by_name(config.MLFLOW_EXPERIMENT) is None:
+        client.create_experiment(
+            config.MLFLOW_EXPERIMENT,
+            artifact_location=config.MLFLOW_ARTIFACT_ROOT,
+        )
     mlflow.set_experiment(config.MLFLOW_EXPERIMENT)
 
     df, gold_version = _load_features(gold_feat_path)

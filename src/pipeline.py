@@ -10,7 +10,7 @@ python src/pipeline.py --all
 # Individual stages
 python src/pipeline.py --stage clean
 python src/pipeline.py --stage download
-python src/pipeline.py --stage bronze --years 2018 2019 2020
+python src/pipeline.py --stage bronze --years 2024
 python src/pipeline.py --stage silver
 python src/pipeline.py --stage gold
 python src/pipeline.py --stage ml

@@ -3,7 +3,8 @@
 Flight delay prediction pipeline: **Bronze -> Silver -> Gold -> ML**, with MLflow
 tracking and Delta Lake feature coverage.
 
-Dataset: US Flight Delays 2018–2024 (https://www.kaggle.com/datasets/shubhamsingh42/flight-delay-dataset-2018-2024).
+Dataset: US Flight Delays 2018–2024 (https://www.kaggle.com/datasets/shubhamsingh42/flight-delay-dataset-2018-2024)
+Actually contains one month of BTS data; _years source files contain implementation that expected years of data.
 
 ---
 
@@ -46,11 +47,36 @@ mlflow ui --backend-store-uri file:///$(pwd)/mlflow_store/mlruns
 
 ---
 
+## Incremental ingestion
+ 
+The assignment requires each batch to arrive as a separate append, creating one Delta version per batch to demonstrate real version history. The dataset is January 2024 (~31 days), so splitting by day produces ~31 versions — each day's flights arrive as one commit:
+ 
+```bash
+docker compose run app --stage bronze   # appends ~31 daily versions
+docker compose run app --stage silver
+docker compose run app --stage gold
+docker compose run app --stage ml
+```
+ 
+Bronze skips dates already present, so re-running is a no-op for ingested data. The notebook shows total version count and a sample of first/last versions.
+ 
+---
+
+
 ## Layer design
 
 ### Bronze
-All CSVs loaded from `data/raw/`, split by the `Year` column, appended to Delta one year per commit. Year is read from data rather than inferred from filenames.
-`schema_mode="merge"` allows new columns in later years without breaking existing versions (schema evolution).
+CSVs in `data/raw/` are scanned lazily; one calendar day is collected into RAM and appended to the Delta table at a time. Each `FlightDate` produces exactly one new Delta commit:
+ 
+```
+version 0    ->  2024-01-01 data appended
+version 1    ->  2024-01-02 data appended
+...
+version ~30  ->  2024-01-31 data appended
+```
+ 
+Already-present dates are skipped on re-run. `schema_mode="merge"` allows new columns in later batches without breaking existing versions (demonstrates schema evolution).
+
 
 ### Silver
 Lazy transformation chain on bronze:
@@ -78,9 +104,7 @@ Two mart tables rebuilt fully on each run:
 
 ---
 
-## explain() output and pushdown analysis
-
-Query (from `delta_ops.explain_pushdowns`):
+## explain()
 
 ```python
 q = (
@@ -121,10 +145,7 @@ Typical output:
 
 ## Partition strategy
 
-Partition by `["year", "month"]` in silver and gold:
-
-- Time-range filters are the most common query pattern; monthly partitioning eliminates irrelevant files before any rows are read.
-- ~84 partitions for 2018–2024 keeps overhead low while each partition holds enough rows (~400K–800K) to compact into 1–3 Parquet files.
+Silver and gold are partitioned by `["year", "month"]`. With a single month of data this produces one partition (`year=2024/month=1`), so there is no partition pruning benefit in practice. The structure is still applicable for datasets spanning multiple months and would provide meaningful file elimination as data accumulates.
 
 Z-ORDER on `["Origin", "IATA_Code_Operating_Airline"]` within each partition improves row-group skipping for the most common filter predicates.
 
@@ -154,23 +175,3 @@ Z-ORDER on `["Origin", "IATA_Code_Operating_Airline"]` within each partition imp
 Features: `IATA_Code_Operating_Airline`, `Origin`, `Dest`, `hour`, `day_of_week_num`, `month`, `season`, `route`, `Distance`, `CRSElapsedTime` — all known at scheduling time.
 
 MLflow UI at `http://localhost:5000`. Each run logs model class, hyperparams, gold table version, metrics, fitted model, and feature importance CSV.
-
----
-
-## MERGE key caveat
-
-`flight_key = FlightDate | IATA_Code_Operating_Airline | Flight_Number_Operating_Airline | Origin | Dest`
-
-Not guaranteed unique in raw BTS data: code-share flights appear under different carrier codes for the same physical flight, and flight numbers are occasionally reused on the same day/route. `unique(subset=["flight_key"], keep="first")` deduplicates within each batch before MERGE.
-
----
-
-## Environment variables
-
-| Variable | Default | Description |
-|---|---|---|
-| `LAKEHOUSE_BASE` | `data/` | Root path for Delta tables |
-| `RAW_DATA_DIR` | `data/raw` | Directory containing raw CSVs |
-| `MLFLOW_TRACKING_URI` | `http://localhost:5000` | MLflow server URI |
-| `KAGGLE_USERNAME` | — | Kaggle credential (alternative to kaggle.json) |
-| `KAGGLE_KEY` | — | Kaggle credential (alternative to kaggle.json) |

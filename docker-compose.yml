@@ -1,12 +1,11 @@
-version: "3.9"
-
 services:
   mlflow:
     build: .
+    user: "${UID:-1000}:${GID:-1000}"
     entrypoint: ["mlflow"]
     command: >
       server
-        --backend-store-uri file:///app/mlflow_store/mlruns
+        --backend-store-uri sqlite:////app/mlflow_store/mlflow.db
         --default-artifact-root /app/mlflow_store/artifacts
         --host 0.0.0.0
         --port 5000
@@ -33,9 +32,11 @@ services:
       mlflow:
         condition: service_healthy
     environment:
-      - MLFLOW_TRACKING_URI=file:///app/mlflow_store/mlruns
+      - MLFLOW_TRACKING_URI=sqlite:////app/mlflow_store/mlflow.db
+      - MLFLOW_ARTIFACT_ROOT=/app/mlflow_store/artifacts
       - LAKEHOUSE_BASE=/app/data
       - RAW_DATA_DIR=/app/data/raw
       - KAGGLE_USERNAME=${KAGGLE_USERNAME:-}
       - KAGGLE_KEY=${KAGGLE_KEY:-}
       - KAGGLE_CONFIG_DIR=/home/user/.kaggle
+      - GIT_PYTHON_REFRESH=quiet

@@ -1,6 +1,4 @@
 """
-Silver layer — bronze -> cleaned, enriched, partitioned Delta table.
-
 Cleaning rules
 --------------
 * Drop cancelled and diverted flights.
@@ -20,8 +18,7 @@ Derived features
 MERGE semantics
 ---------------
 Repeated pipeline runs update existing records (when_matched_update_all)
-and insert new ones (when_not_matched_insert_all).  The predicate spans
-the business key and partition columns.
+and insert new ones (when_not_matched_insert_all).
 """
 
 from __future__ import annotations
