@@ -42,7 +42,7 @@ docker compose run app --stage time-travel --version-a 0 --version-b 3
 After the pipeline completes, Delta tables are in `./data/` on the host. For MLflow:
 
 ```bash
-mlflow ui --backend-store-uri file:///$(pwd)/mlflow_store/mlruns
+mlflow ui --backend-store-uri sqlite:///mlflow_store/mlflow.db
 ```
 
 ---
@@ -172,6 +172,6 @@ Z-ORDER on `["Origin", "IATA_Code_Operating_Airline"]` within each partition imp
 | Regression (ArrDelay minutes) | HistGradientBoosting vs RandomForest | RMSE |
 | Classification (is_delayed = ArrDelay > 15 min) | HistGradientBoosting vs RandomForest | ROC-AUC |
 
-Features: `IATA_Code_Operating_Airline`, `Origin`, `Dest`, `hour`, `day_of_week_num`, `month`, `season`, `route`, `Distance`, `CRSElapsedTime` — all known at scheduling time.
+Features: `IATA_Code_Operating_Airline`, `Origin`, `Dest`, `hour`, `day_of_week_num`, `route`, `Distance`, `CRSElapsedTime` — all known at scheduling time.
 
 MLflow UI at `http://localhost:5000`. Each run logs model class, hyperparams, gold table version, metrics, fitted model, and feature importance CSV.
